@@ -67,3 +67,61 @@ Casting directly with `as String` or `as int` would throw a `TypeError`; `.toStr
 
 ### 4. Uninstalling and reinstalling the app
 - Uninstalling deletes the app's private data directory (including `FlutterSharedPreferences.xml`), so reinstalling starts from defaults (`darkMode: false`, `pageSize: 20`, empty `nationalities`, and a new generated `seed`).
+
+## Part 5 · Favourites in SQLite
+
+### 1. Column type choices (`T16`)
+- `birthday` (`DateTime`) → `TEXT NOT NULL` storing ISO-8601 (`toIso8601String()`), readable in SQL inspection and lossless via `DateTime.parse`.
+- `latitude`, `longitude` (`double`) → `REAL NOT NULL`.
+- `id_value` (`String?`) → `TEXT` (nullable, without `NOT NULL`).
+
+### 2. String interpolation vs. `whereArgs` (`?`) on `"O'Brien"`
+- **Interpolated SQL**: `'SELECT * FROM favourites WHERE first_name LIKE \'%$text%\' OR last_name LIKE \'%$text%\''` turns into `LIKE '%O'Brien%'`, which terminates the SQL string literal early at the apostrophe and throws a SQLite syntax error (`near "Brien": syntax error`), and also exposes the query to SQL injection.
+- **`whereArgs` (`?`)**: Passes `'%O\'Brien%'` as a bound parameter so SQLite treats the entire string strictly as data, never as SQL syntax.
+
+### 3. Why `no such column` happens after `T16`, and two ways to fix it
+- **Cause**: `onCreate` runs only when the database file does not exist yet. A device that already created `people_book.db` at version 1 keeps the old columns, so inserts/queries referencing new columns fail with `no such column`.
+- **Two fixes**:
+  1. Uninstall/clear app data so `onCreate` runs again from scratch.
+  2. Increment `version` and run `ALTER TABLE` inside `onUpgrade`.
+- **Which is acceptable for real users**: Only **#2 (`version` + `onUpgrade`)** is acceptable in production because uninstalling destroys all saved user favourites.
+
+### 4. Why the table stores the whole person instead of just `uuid`
+- `randomuser.me` is stateless and read-only—it cannot look up a single person by `uuid`, and favourites must work offline (in airplane mode) without any network calls.
+
+### 5. `SELECT nat, COUNT(*) FROM favourites GROUP BY nat`
+- Run in Android Studio's **App Inspection → Database Inspector** on `people_book.db` while populated with favourites (for example, saving the 3 fixture people returns `US | 1`, `BR | 1`, `IR | 1`). *(Paste your live emulator/device output here during demo if requested.)*
+
+### 6. Stretch Goal 4 · Why `POST https://dummyjson.com/users/add` cannot be fetched afterwards
+- `dummyjson.com/users/add` is a stateless mock endpoint: it simulates creation and echoes back a new object with a synthetic `id` (e.g. `209`), but it never persists the record to a real server database, so a follow-up `GET /users/<id>` returns `404 Not Found`.
+
+---
+
+## Checkpoint Questions
+
+### 1. Trace one person from HTTP response to SQLite row and back after an offline restart
+1. **HTTP response body (`String`)** in `lib/data/people_api.dart` (`PeopleApi._get`).
+2. **Decoded JSON (`Map<String, dynamic>`)** via `jsonDecode(response.body)` in `lib/data/people_api.dart`.
+3. **Page wrapper (`PeoplePage`) and flattened model (`Person`)** via `PeoplePage.fromJson` (`lib/models/people_page.dart`) and `Person.fromJson` (`lib/models/person.dart`).
+4. **Cubit state (`PeopleLoaded`)** emitted by `PeopleCubit.load` (`lib/cubit/people_cubit.dart`) and rendered in `PeopleScreen` (`lib/screens/people_screen.dart`).
+5. **SQLite insert (`Map<String, Object?>` row)** via `Person.toMap()` (`lib/models/person.dart`) inside `FavouritesDb.add` (`lib/data/favourites_db.dart`), triggered by `FavouritesCubit.toggle` (`lib/cubit/favourites_cubit.dart`).
+6. **After offline restart**: `main()` (`lib/main.dart`) opens `FavouritesDb.open()`, `FavouritesCubit.load()` queries `FavouritesDb.all()`, `Person.fromMap(row)` (`lib/models/person.dart`) reconstructs `Person` objects, `FavouritesCubit` emits `FavouritesLoaded`, and `FavouritesScreen` (`lib/screens/favourites_screen.dart`) renders them without network access.
+
+### 2. Three storage layers in People Book
+1. **Network (`randomuser.me`)**: Keeps generated people. Does not belong in `shared_preferences` (too large/structured) or solely in SQLite (needs internet to generate fresh random people).
+2. **`shared_preferences` (`SettingsStore`)**: Keeps small key-value settings (`dark_mode`, `page_size`, `nationalities`, `seed`, `recent_searches`). Does not belong on the network (read-only API stores nothing) or SQLite (overkill for scalar settings needed synchronously before frame 1).
+3. **SQLite (`FavouritesDb`)**: Keeps saved favourite `Person` records (and `cached_people`). Does not belong on the network (API is read-only) or `shared_preferences` (needs SQL filtering with `LIKE`, sorting, `COUNT(*)`, `AVG`/`GROUP BY`, and migrations).
+
+### 3. `seed` + `page` together, and why the app saves the `seed`
+- `seed` fixes the API's random generator stream so `page=1`, `page=2`, etc. form deterministic, non-overlapping slices of one list.
+- Saving `seed` in `shared_preferences` ensures restarting the app restores the same people list instead of generating a completely different one on every launch.
+
+### 4. `onCreate` vs. `onUpgrade`, and the cost of reinstalling
+- `onCreate` runs **only once** when the database file does not exist yet.
+- `onUpgrade` runs when an existing database file on disk has a lower `version` than `OpenDatabaseOptions.version`.
+- Using reinstall/uninstall as a "migration" wipes the app's private data directory, permanently deleting every user's saved favourites and notes.
+
+### 5. `?` query arguments and constant preference keys
+- **`?` (`whereArgs`)**: Prevents SQL injection and syntax crashes when user text contains SQL metacharacters such as apostrophes (`O'Brien`).
+- **Constant preference keys**: Prevents silent runtime key-mismatch bugs where a typo in a getter/setter string compiles cleanly yet reads `null` (resetting the setting to default) or writes to an orphaned key.
+

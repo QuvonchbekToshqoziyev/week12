@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:week12/data/people_api.dart';
+import 'package:week12/models/person.dart';
 
 void main() {
   test('throws ApiException when API returns status 200 with error key', () async {
@@ -61,5 +63,42 @@ void main() {
     expect(captured.queryParameters['page'], '2');
     expect(captured.queryParameters['results'], '3');
     expect(captured.queryParameters['nat'], 'us,gb');
+  });
+
+  test('postFavourite posts JSON to dummyjson and returns created id', () async {
+    late http.Request captured;
+    final api = PeopleApi(
+      client: MockClient((req) async {
+        captured = req;
+        return http.Response('{"id": 209}', 201);
+      }),
+    );
+
+    final person = Person(
+      uuid: 'u-1',
+      firstName: 'Douglas',
+      lastName: 'Cruz',
+      email: 'douglas@example.com',
+      phone: '123',
+      city: 'San Jose',
+      country: 'United States',
+      postcode: '20672',
+      nat: 'US',
+      age: 51,
+      birthday: DateTime.utc(1974, 12, 25),
+      latitude: 87.3,
+      longitude: -113.9,
+      idValue: null,
+      thumbnail: 't',
+      picture: 'p',
+    );
+
+    final id = await api.postFavourite(person);
+    expect(id, 209);
+    expect(captured.method, 'POST');
+    expect(captured.url.toString(), 'https://dummyjson.com/users/add');
+    final body = jsonDecode(captured.body) as Map<String, dynamic>;
+    expect(body['firstName'], 'Douglas');
+    expect(body['lastName'], 'Cruz');
   });
 }

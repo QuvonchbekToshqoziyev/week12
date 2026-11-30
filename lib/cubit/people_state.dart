@@ -19,10 +19,12 @@ final class PeopleLoaded extends PeopleState {
     required this.seed,
     required this.page,
     this.loadingMore = false,
+    this.isOffline = false,
   });
 
   final List<Person> people;
   final String seed;
   final int page;
   final bool loadingMore;
+  final bool isOffline;
 }

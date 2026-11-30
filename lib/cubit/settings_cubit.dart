@@ -14,6 +14,7 @@ class SettingsCubit extends Cubit<Settings> {
         darkMode: store.darkMode,
         pageSize: store.pageSize,
         nationalities: List.unmodifiable(store.nationalities),
+        recentSearches: List.unmodifiable(store.recentSearches),
       );
 
   Future<void> setDarkMode(bool value) async {
@@ -38,6 +39,24 @@ class SettingsCubit extends Cubit<Settings> {
     await _store.setNationalities(updated);
     if (!isClosed) {
       emit(state.copyWith(nationalities: List.unmodifiable(updated)));
+    }
+  }
+
+  Future<void> addRecentSearch(String query) async {
+    await _store.addRecentSearch(query);
+    if (!isClosed) {
+      emit(
+        state.copyWith(
+          recentSearches: List.unmodifiable(_store.recentSearches),
+        ),
+      );
+    }
+  }
+
+  Future<void> clearRecentSearches() async {
+    await _store.clearRecentSearches();
+    if (!isClosed) {
+      emit(state.copyWith(recentSearches: const []));
     }
   }
 

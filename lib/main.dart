@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'cubit/favourites_cubit.dart';
 import 'cubit/people_cubit.dart';
 import 'cubit/settings_cubit.dart';
+import 'data/favourites_db.dart';
 import 'data/people_api.dart';
 import 'data/settings_store.dart';
 import 'screens/people_screen.dart';
@@ -12,17 +14,25 @@ import 'screens/people_screen.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
-  runApp(PeopleBookApp(settings: SettingsStore(prefs)));
+  final favouritesDb = await FavouritesDb.open();
+  runApp(
+    PeopleBookApp(
+      settings: SettingsStore(prefs),
+      favouritesDb: favouritesDb,
+    ),
+  );
 }
 
 class PeopleBookApp extends StatelessWidget {
   const PeopleBookApp({
     super.key,
     required this.settings,
+    required this.favouritesDb,
     this.api,
   });
 
   final SettingsStore settings;
+  final FavouritesDb favouritesDb;
   final PeopleApi? api;
 
   @override
@@ -31,6 +41,7 @@ class PeopleBookApp extends StatelessWidget {
       providers: [
         RepositoryProvider<PeopleApi>(create: (_) => api ?? PeopleApi()),
         RepositoryProvider<SettingsStore>.value(value: settings),
+        RepositoryProvider<FavouritesDb>.value(value: favouritesDb),
       ],
       child: MultiBlocProvider(
         providers: [
@@ -41,7 +52,12 @@ class PeopleBookApp extends StatelessWidget {
             create: (context) => PeopleCubit(
               context.read<PeopleApi>(),
               context.read<SettingsStore>(),
+              context.read<FavouritesDb>(),
             )..load(),
+          ),
+          BlocProvider(
+            create: (context) =>
+                FavouritesCubit(context.read<FavouritesDb>())..load(),
           ),
         ],
         child: BlocListener<SettingsCubit, Settings>(

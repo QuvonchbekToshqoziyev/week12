@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../data/favourites_db.dart';
 import '../data/people_api.dart';
 import '../data/settings_store.dart';
 import 'people_state.dart';
@@ -7,10 +8,12 @@ import 'people_state.dart';
 export 'people_state.dart';
 
 class PeopleCubit extends Cubit<PeopleState> {
-  PeopleCubit(this._api, this._settings) : super(const PeopleLoading());
+  PeopleCubit(this._api, this._settings, [this._cache])
+      : super(const PeopleLoading());
 
   final PeopleApi _api;
   final SettingsStore _settings;
+  final FavouritesDb? _cache;
 
   Future<void> load({String? seed}) async {
     final activeSeed = seed ?? _settings.seed;
@@ -24,10 +27,24 @@ class PeopleCubit extends Cubit<PeopleState> {
         results: _settings.pageSize,
         nats: _settings.nationalities,
       );
+      await _cache?.saveCache(page.people);
       if (isClosed) return;
       emit(PeopleLoaded(page.people, seed: page.seed, page: page.page));
     } on ApiException catch (e) {
-      if (!isClosed) emit(PeopleError(e.message));
+      final cached = await _cache?.loadCache() ?? const [];
+      if (isClosed) return;
+      if (cached.isNotEmpty) {
+        emit(
+          PeopleLoaded(
+            cached,
+            seed: activeSeed,
+            page: 1,
+            isOffline: true,
+          ),
+        );
+      } else {
+        emit(PeopleError(e.message));
+      }
     }
   }
 
@@ -39,7 +56,9 @@ class PeopleCubit extends Cubit<PeopleState> {
 
   Future<void> loadMore() async {
     final current = state;
-    if (current is! PeopleLoaded || current.loadingMore) return;
+    if (current is! PeopleLoaded || current.loadingMore || current.isOffline) {
+      return;
+    }
     emit(
       PeopleLoaded(
         current.people,
@@ -55,10 +74,12 @@ class PeopleCubit extends Cubit<PeopleState> {
         results: _settings.pageSize,
         nats: _settings.nationalities,
       );
+      final combined = [...current.people, ...next.people];
+      await _cache?.saveCache(combined);
       if (isClosed) return;
       emit(
         PeopleLoaded(
-          [...current.people, ...next.people],
+          combined,
           seed: current.seed,
           page: next.page,
         ),

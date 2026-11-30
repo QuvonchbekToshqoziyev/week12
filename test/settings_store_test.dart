@@ -54,4 +54,15 @@ void main() {
     expect(store.nationalities, isEmpty);
     expect(store.seed, isNot('abc'));
   });
+
+  test('recentSearches keeps last 5 newest-first without duplicates', () async {
+    final prefs = await SharedPreferences.getInstance();
+    final store = SettingsStore(prefs);
+
+    for (final term in ['a', 'b', 'c', 'd', 'e', 'f', 'b']) {
+      await store.addRecentSearch(term);
+    }
+
+    expect(store.recentSearches, ['b', 'f', 'e', 'd', 'c']);
+  });
 }

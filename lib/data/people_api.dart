@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../models/people_page.dart';
+import '../models/person.dart';
 
 class ApiException implements Exception {
   const ApiException(this.message);
@@ -40,6 +41,38 @@ class PeopleApi {
       throw const ApiException('Could not parse server data.');
     } on TypeError {
       throw const ApiException('Server returned unexpected field types.');
+    }
+  }
+
+  Future<int> postFavourite(Person person) async {
+    final uri = Uri.https('dummyjson.com', '/users/add');
+    try {
+      final response = await _client
+          .post(
+            uri,
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'firstName': person.firstName,
+              'lastName': person.lastName,
+              'age': person.age,
+              'email': person.email,
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode != 200 && response.statusCode != 201) {
+        throw ApiException('Server answered with status ${response.statusCode}.');
+      }
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic> || decoded['id'] is! int) {
+        throw const ApiException('Unexpected response format from dummyjson.');
+      }
+      return decoded['id'] as int;
+    } on TimeoutException {
+      throw const ApiException('Request timed out. Please try again.');
+    } on http.ClientException {
+      throw const ApiException('Network error. Check your internet connection.');
+    } on FormatException {
+      throw const ApiException('Could not read the server response.');
     }
   }
 
