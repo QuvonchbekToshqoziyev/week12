@@ -38,3 +38,13 @@ Casting directly with `as String` or `as int` would throw a `TypeError`; `.toStr
 ### 2. Why ignoring unused keys (like `login.password` and hashes) is the right default
 - **Security & privacy**: Passwords and hashes should never be kept in memory, logs, or local SQLite storage when the app does not need them.
 - **Resilience & decoupling**: Only parsing the fields the app actually uses keeps the model smaller and prevents crashes if the API changes or removes unused fields.
+
+## Part 3 · A Cubit for the People List
+
+### 1. Why Retry keeps the seed while pull-to-refresh changes it
+- **Retry** recovers from a temporary network/API failure, so keeping the same `seed` ensures the user still gets the exact list they were trying to load (matching their saved settings and paging sequence).
+- **Pull-to-refresh** explicitly asks for fresh people; generating a new `seed` gives a different generated dataset instead of returning the exact same people again.
+
+### 2. Why Lab 11 needed a second request for details and this lab does not
+- Lab 11's list endpoint returned summary items, requiring a second `GET /resource/:id` call to fetch full item details.
+- `randomuser.me` is stateless and has no `/users/:id` lookup endpoint; instead, the single list response (`results[]`) already returns all fields needed for the details screen, so the `Person` object is passed directly.
