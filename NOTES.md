@@ -48,3 +48,22 @@ Casting directly with `as String` or `as int` would throw a `TypeError`; `.toStr
 ### 2. Why Lab 11 needed a second request for details and this lab does not
 - Lab 11's list endpoint returned summary items, requiring a second `GET /resource/:id` call to fetch full item details.
 - `randomuser.me` is stateless and has no `/users/:id` lookup endpoint; instead, the single list response (`results[]`) already returns all fields needed for the details screen, so the `Person` object is passed directly.
+
+## Part 4 · Settings with `shared_preferences`
+
+### 1. What belongs in `shared_preferences` vs. what does not
+- **Theme (`dark_mode`)** — **Belongs**: a single boolean preference read synchronously at startup so frame 1 renders in the chosen theme.
+- **Login token** — **Does not belong**: `shared_preferences` writes unencrypted plain files on disk; sensitive credentials require encrypted storage (Android Keystore / iOS Keychain via `flutter_secure_storage`).
+- **500 favourite people** — **Does not belong**: multi-column structured records that need querying, sorting, counting, and partial reads belong in SQLite rather than loading a huge key-value blob into memory.
+- **Last seed** — **Belongs**: a single small string setting that restores the user's current list across restarts.
+
+### 2. Misspelling the key in one getter only
+- **Does the compiler complain?** No—keys are plain `String` literals/constants, so a typo compiles without warning.
+- **What does the user see?** The setter writes under the real key while the misspelled getter looks up a non-existent key, gets `null`, and always returns the default value (making the setting appear broken or reset on every read/restart).
+
+### 3. On-disk storage format (Android)
+- On Android, `shared_preferences` stores values as an XML file inside the app's private data directory: `/data/data/<package_name>/shared_prefs/FlutterSharedPreferences.xml`.
+- Inside the `<map>` element, each Dart key is prefixed with `flutter.` (for example: `<boolean name="flutter.dark_mode" value="true" />`, `<long name="flutter.page_size" value="50" />`, `<string name="flutter.seed">...</string>`).
+
+### 4. Uninstalling and reinstalling the app
+- Uninstalling deletes the app's private data directory (including `FlutterSharedPreferences.xml`), so reinstalling starts from defaults (`darkMode: false`, `pageSize: 20`, empty `nationalities`, and a new generated `seed`).

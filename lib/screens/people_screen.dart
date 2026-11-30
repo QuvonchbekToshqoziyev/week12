@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../cubit/people_cubit.dart';
 import '../widgets/person_tile.dart';
 import 'person_details_screen.dart';
+import 'settings_screen.dart';
 
 class PeopleScreen extends StatelessWidget {
   const PeopleScreen({super.key});
@@ -25,11 +26,11 @@ class PeopleScreen extends StatelessWidget {
           ),
           IconButton(
             tooltip: 'Settings',
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Settings will be wired in Part 4')),
-              );
-            },
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const SettingsScreen(),
+              ),
+            ),
             icon: const Icon(Icons.settings),
           ),
         ],
