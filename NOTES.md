@@ -28,3 +28,13 @@ Casting directly with `as String` or `as int` would throw a `TypeError`; `.toStr
 ### 5. No `total` in `info` — impact on "Load more"
 - `info` only contains `seed`, `results`, `page`, and `version`—there is no total count.
 - A "Load more" button cannot compute or display total pages (e.g. "Page 1 of 5") or know ahead of time when the dataset ends; it simply requests `page + 1` on demand with the same `seed` and stops/disables only if an empty `results` list comes back.
+
+## Part 2 · Models and the API Service
+
+### 1. `coordinates.latitude` as `"-69.8246"`
+- Because the JSON value is a `String`, casting with `as double` throws a `TypeError` at runtime (`type 'String' is not a subtype of type 'double' in type cast`).
+- The right call is `double.parse(coordinates['latitude'].toString())` (or `double.parse(coordinates['latitude'] as String)`), which converts the numeric string into a Dart `double`.
+
+### 2. Why ignoring unused keys (like `login.password` and hashes) is the right default
+- **Security & privacy**: Passwords and hashes should never be kept in memory, logs, or local SQLite storage when the app does not need them.
+- **Resilience & decoupling**: Only parsing the fields the app actually uses keeps the model smaller and prevents crashes if the API changes or removes unused fields.
