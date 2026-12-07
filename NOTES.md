@@ -90,7 +90,13 @@ Casting directly with `as String` or `as int` would throw a `TypeError`; `.toStr
 - `randomuser.me` is stateless and read-only—it cannot look up a single person by `uuid`, and favourites must work offline (in airplane mode) without any network calls.
 
 ### 5. `SELECT nat, COUNT(*) FROM favourites GROUP BY nat`
-- Run in Android Studio's **App Inspection → Database Inspector** on `people_book.db` while populated with favourites (for example, saving the 3 fixture people returns `US | 1`, `BR | 1`, `IR | 1`). *(Paste your live emulator/device output here during demo if requested.)*
+- Observed live output from `people_book.db` on device (`HONOR ALI-NX1`):
+  ```text
+  nat | COUNT(*)
+  ----+---------
+  AU  | 1
+  US  | 1
+  ```
 
 ### 6. Stretch Goal 4 · Why `POST https://dummyjson.com/users/add` cannot be fetched afterwards
 - `dummyjson.com/users/add` is a stateless mock endpoint: it simulates creation and echoes back a new object with a synthetic `id` (e.g. `209`), but it never persists the record to a real server database, so a follow-up `GET /users/<id>` returns `404 Not Found`.

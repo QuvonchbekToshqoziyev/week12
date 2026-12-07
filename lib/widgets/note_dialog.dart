@@ -3,14 +3,43 @@ import 'package:flutter/material.dart';
 Future<String?> showNoteDialog(
   BuildContext context, {
   String? initialNote,
-}) async {
-  final controller = TextEditingController(text: initialNote ?? '');
-  final result = await showDialog<String?>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
+}) =>
+    showDialog<String?>(
+      context: context,
+      builder: (_) => _NoteDialog(initialNote: initialNote),
+    );
+
+class _NoteDialog extends StatefulWidget {
+  const _NoteDialog({this.initialNote});
+
+  final String? initialNote;
+
+  @override
+  State<_NoteDialog> createState() => _NoteDialogState();
+}
+
+class _NoteDialogState extends State<_NoteDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialNote ?? '');
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final initial = widget.initialNote;
+    return AlertDialog(
       title: const Text('Favourite note'),
       content: TextField(
-        controller: controller,
+        controller: _controller,
         autofocus: true,
         maxLines: 3,
         decoration: const InputDecoration(
@@ -20,21 +49,19 @@ Future<String?> showNoteDialog(
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(),
+          onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancel'),
         ),
-        if (initialNote != null && initialNote.isNotEmpty)
+        if (initial != null && initial.isNotEmpty)
           TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(''),
+            onPressed: () => Navigator.of(context).pop(''),
             child: const Text('Clear'),
           ),
         FilledButton(
-          onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+          onPressed: () => Navigator.of(context).pop(_controller.text),
           child: const Text('Save'),
         ),
       ],
-    ),
-  );
-  controller.dispose();
-  return result;
+    );
+  }
 }
